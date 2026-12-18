@@ -4614,8 +4614,8 @@
       var msg = 'Soleverde app - product enquiry: ' + PCUR.name;
       try { svTrack('product_ask', { name:PCUR.name }); } catch(e) {}
       try {
-        if (svIsER()) location.href = 'sms:'+SV_TECHS[0].p+'?&body='+encodeURIComponent(msg);
-        else window.open('https://wa.me/971526342426?text='+encodeURIComponent(msg), '_blank');
+        var wa = 'https://wa.me/971529741660?text='+encodeURIComponent(msg);
+        if (window.AndroidBridge) location.href = wa; else window.open(wa, '_blank');
       } catch(e) {}
     };
     window.pxFilter = function(c){
