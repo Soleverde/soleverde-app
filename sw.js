@@ -1,4 +1,4 @@
-const CACHE_NAME = 'soleverde-v7';
+const CACHE_NAME = 'soleverde-v14';
 const ASSETS = [
   './',
   './index.html',
