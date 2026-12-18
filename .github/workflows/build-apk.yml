@@ -1,0 +1,66 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android-project.zip'
+      - 'index.html'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack Android project and use latest app page
+        run: |
+          mkdir android && cd android
+          unzip -q ../android-project.zip
+          cp ../index.html app/src/main/assets/index.html
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
+
+      - name: Prepare signing key
+        env:
+          SV_KEYSTORE_B64: ${{ secrets.SV_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$SV_KEYSTORE_B64" ]; then echo "::error::Secret SV_KEYSTORE_B64 is missing"; exit 1; fi
+          echo "$SV_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/soleverde.jks"
+          echo "SV_KEYSTORE_FILE=$RUNNER_TEMP/soleverde.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          SV_KEYSTORE_PASS: ${{ secrets.SV_KEYSTORE_PASS }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Name the APK
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Soleverde-Solar.apk
+          ls -la Soleverde-Solar.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Soleverde-Solar-apk
+          path: Soleverde-Solar.apk
+
+      - name: Publish as latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-build-${{ github.run_number }}
+          name: Soleverde Solar app (build ${{ github.run_number }})
+          body: Signed Android app. Download Soleverde-Solar.apk below and share it by Bluetooth, Xender or SHAREit.
+          files: Soleverde-Solar.apk
+          make_latest: true
