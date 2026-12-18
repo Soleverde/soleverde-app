@@ -30,7 +30,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.2'
+          gradle-version: '8.11.1'
 
       - name: Prepare signing key
         env:
@@ -46,15 +46,25 @@ jobs:
           SV_KEYSTORE_PASS: ${{ secrets.SV_KEYSTORE_PASS }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Name the APK
+      - name: Build signed bundle for Google Play
+        working-directory: android
+        env:
+          SV_KEYSTORE_PASS: ${{ secrets.SV_KEYSTORE_PASS }}
+          SV_PLAY: '1'
+        run: gradle bundleRelease --no-daemon --stacktrace
+
+      - name: Name the files
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk Soleverde-Solar.apk
-          ls -la Soleverde-Solar.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab Soleverde-Solar-GooglePlay.aab
+          ls -la Soleverde-Solar.apk Soleverde-Solar-GooglePlay.aab
 
       - uses: actions/upload-artifact@v4
         with:
           name: Soleverde-Solar-apk
-          path: Soleverde-Solar.apk
+          path: |
+            Soleverde-Solar.apk
+            Soleverde-Solar-GooglePlay.aab
 
       - name: Publish as latest release
         uses: softprops/action-gh-release@v2
@@ -62,5 +72,7 @@ jobs:
           tag_name: app-build-${{ github.run_number }}
           name: Soleverde Solar app (build ${{ github.run_number }})
           body: Signed Android app. Download Soleverde-Solar.apk below and share it by Bluetooth, Xender or SHAREit.
-          files: Soleverde-Solar.apk
+          files: |
+            Soleverde-Solar.apk
+            Soleverde-Solar-GooglePlay.aab
           make_latest: true
