@@ -1,4 +1,4 @@
-const CACHE_NAME = 'soleverde-v23';
+const CACHE_NAME = 'soleverde-v24';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 // Install: download fresh copies (bypass the browser's HTTP cache)
