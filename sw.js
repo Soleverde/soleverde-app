@@ -1,80 +1,63 @@
-const CACHE_NAME = 'soleverde-v14';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json'
-];
+const CACHE_NAME = 'soleverde-v15';
+const ASSETS = ['./', './index.html', './manifest.json'];
 
-// Install - cache all assets immediately, don't wait
+// Install: download fresh copies (bypass the browser's HTTP cache)
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then(cache =>
+      Promise.all(ASSETS.map(u =>
+        fetch(new Request(u, { cache: 'reload' })).then(r => { if (r.ok) return cache.put(u, r); })
+      ))
+    )
   );
   self.skipWaiting();
 });
 
-// Activate - clean ALL old caches, take control immediately
+// Activate: remove old versions and take control immediately
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    )
+    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Fetch - CACHE FIRST for navigation/HTML, NETWORK FIRST for other requests
-// This ensures the app ALWAYS loads offline on iOS Safari
+// Network first for the app page (max 3s wait), saved copy when offline or slow.
+// So: online users always get the newest version; offline users still open instantly.
+function networkFirst(request) {
+  return new Promise(resolve => {
+    let done = false;
+    const fromCache = () => caches.match(request).then(c => c || caches.match('./index.html')).then(c => {
+      if (!done && c) { done = true; resolve(c); }
+      return c;
+    });
+    const timer = setTimeout(fromCache, 3000);
+    fetch(request.url, { cache: 'no-cache' }).then(res => {
+      if (res && res.status === 200) {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then(c => c.put(request.url.endsWith('/') ? './' : request, copy));
+      }
+      if (!done) { done = true; clearTimeout(timer); resolve(res); }
+    }).catch(() => {
+      clearTimeout(timer);
+      fromCache().then(c => {
+        if (!done) { done = true; resolve(c || new Response('Offline — please connect to the internet once to install the app.', { status: 503, headers: { 'Content-Type': 'text/plain' } })); }
+      });
+    });
+  });
+}
+
 self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-
-  // For same-origin navigation requests (the HTML page) — cache first, then update in background
-  if (event.request.mode === 'navigate' ||
-      url.pathname.endsWith('.html') ||
-      url.pathname.endsWith('/')) {
-    event.respondWith(
-      caches.match(event.request).then(cached => {
-        // Serve from cache immediately if available
-        const fetchPromise = fetch(event.request).then(response => {
-          if (response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-          }
-          return response;
-        }).catch(() => null);
-
-        // If we have a cached version, serve it instantly (stale-while-revalidate)
-        if (cached) {
-          // Update cache in background for next time
-          fetchPromise;
-          return cached;
-        }
-        // No cache — must wait for network
-        return fetchPromise.then(response => {
-          return response || new Response('Offline — please connect to the internet and reload.', {
-            status: 503,
-            headers: { 'Content-Type': 'text/plain' }
-          });
-        });
-      })
-    );
+  if (url.origin !== self.location.origin) return;   // Google Sheets sync etc. go straight to network
+  if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+    event.respondWith(networkFirst(event.request));
     return;
   }
-
-  // For all other requests (manifest, icons, etc.) — network first, cache fallback
   event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        if (response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-        }
-        return response;
-      })
-      .catch(() => {
-        return caches.match(event.request).then(cached => {
-          return cached || caches.match('./index.html');
-        });
-      })
+    fetch(event.request).then(res => {
+      if (res.status === 200) { const copy = res.clone(); caches.open(CACHE_NAME).then(c => c.put(event.request, copy)); }
+      return res;
+    }).catch(() => caches.match(event.request).then(c => c || caches.match('./index.html')))
   );
 });
