@@ -53,17 +53,28 @@ jobs:
           SV_PLAY: '1'
         run: gradle bundleRelease --no-daemon --stacktrace
 
+      - name: Build South Sudan APK (opens in South Sudan on first launch)
+        working-directory: android
+        env:
+          SV_KEYSTORE_PASS: ${{ secrets.SV_KEYSTORE_PASS }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk ../Soleverde-Solar.apk
+          sed -i 's#<!--SV_BUILD-->#<script>window.SV_DEFAULT_REGION="SS"</script>#' app/src/main/assets/index.html
+          grep -c 'SV_DEFAULT_REGION="SS"' app/src/main/assets/index.html
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ../Soleverde-Solar-SouthSudan.apk
+
       - name: Name the files
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk Soleverde-Solar.apk
           cp android/app/build/outputs/bundle/release/app-release.aab Soleverde-Solar-GooglePlay.aab
-          ls -la Soleverde-Solar.apk Soleverde-Solar-GooglePlay.aab
+          ls -la Soleverde-Solar.apk Soleverde-Solar-SouthSudan.apk Soleverde-Solar-GooglePlay.aab
 
       - uses: actions/upload-artifact@v4
         with:
           name: Soleverde-Solar-apk
           path: |
             Soleverde-Solar.apk
+            Soleverde-Solar-SouthSudan.apk
             Soleverde-Solar-GooglePlay.aab
 
       - name: Publish as latest release
@@ -74,5 +85,6 @@ jobs:
           body: Signed Android app. Download Soleverde-Solar.apk below and share it by Bluetooth, Xender or SHAREit.
           files: |
             Soleverde-Solar.apk
+            Soleverde-Solar-SouthSudan.apk
             Soleverde-Solar-GooglePlay.aab
           make_latest: true
