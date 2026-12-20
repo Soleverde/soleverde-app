@@ -1,4 +1,4 @@
-const CACHE_NAME = 'soleverde-v29';
+const CACHE_NAME = 'soleverde-v30';
 const ASSETS = ['./', './index.html', './manifest.json'];
 
 // Install: download fresh copies (bypass the browser's HTTP cache)
@@ -26,7 +26,7 @@ self.addEventListener('activate', event => {
 function networkFirst(request) {
   return new Promise(resolve => {
     let done = false;
-    const fromCache = () => caches.match(request).then(c => c || caches.match('./index.html')).then(c => {
+    const fromCache = () => caches.match(request, { ignoreSearch: true }).then(c => c || caches.match('./index.html')).then(c => {
       if (!done && c) { done = true; resolve(c); }
       return c;
     });
